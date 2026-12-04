@@ -1,10 +1,22 @@
+# Dependencies
 node_modules/
+
+# Environment variables (never commit secrets)
 .env
+.env.local
+.env.*.local
+
+# Build & test outputs
+dist/
+coverage/
+*.log
+
+# Python / ML cache (legacy & notebooks)
 __pycache__/
 *.pyc
 venv/
 .venv/
-*.log
-dist/
+
+# OS files
 .DS_Store
 Thumbs.db

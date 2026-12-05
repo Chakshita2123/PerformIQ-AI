@@ -65,4 +65,4 @@ export const INTERVENTION_TYPES = [
 
 export const INTERVENTION_STATUSES = ['planned', 'ongoing', 'completed'];
 
-export const ASSESSMENT_TYPES = ['Quiz', 'Midterm', 'Assignment', 'Final', 'Other'];
+export const ASSESSMENT_TYPES = ['Quiz', 'Assignment', 'Midterm', 'Final', 'Practice Test'];

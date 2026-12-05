@@ -103,9 +103,14 @@ export default function DashboardPage() {
     try {
       const res = await api.post(`/students/${student._id}/predict`);
       if (res.data?.success) {
+        const pred = res.data.data?.prediction;
+        const scoreText =
+          typeof pred?.predictedScore === 'number'
+            ? pred.predictedScore.toFixed(2)
+            : 'N/A';
         setPredictNotice({
           type: 'success',
-          message: `Prediction updated for ${student.name}: score ${res.data.data?.predictedScore?.toFixed(2)} (${res.data.data?.riskLevel} risk).`,
+          message: `Prediction updated for ${student.name}: score ${scoreText} (${pred?.riskLevel || 'Unknown'} risk).`,
         });
         // Refresh attention list & summary
         fetchDashboardData(true);

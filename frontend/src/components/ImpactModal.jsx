@@ -143,24 +143,24 @@ export default function ImpactModal({ intervention, onClose }) {
               <div className="p-3 bg-panel border border-border rounded-lg">
                 <span className="text-[11px] text-text-subtle block">Before avg</span>
                 <span className="text-lg font-bold font-mono-num text-text-primary">
-                  {typeof impactData?.beforeAvg === 'number'
-                    ? impactData.beforeAvg.toFixed(1)
+                  {typeof impactData?.before === 'number'
+                    ? impactData.before.toFixed(1)
                     : '—'}
                 </span>
                 <span className="text-[10px] text-text-subtle block mt-0.5">
-                  {impactData?.beforeCount || 0} assessments
+                  {impactData?.assessmentsBefore || 0} assessments
                 </span>
               </div>
 
               <div className="p-3 bg-panel border border-border rounded-lg">
                 <span className="text-[11px] text-text-subtle block">After avg</span>
                 <span className="text-lg font-bold font-mono-num text-text-primary">
-                  {typeof impactData?.afterAvg === 'number'
-                    ? impactData.afterAvg.toFixed(1)
+                  {typeof impactData?.after === 'number'
+                    ? impactData.after.toFixed(1)
                     : '—'}
                 </span>
                 <span className="text-[10px] text-text-subtle block mt-0.5">
-                  {impactData?.afterCount || 0} assessments
+                  {impactData?.assessmentsAfter || 0} assessments
                 </span>
               </div>
 

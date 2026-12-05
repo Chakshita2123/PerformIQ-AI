@@ -1,5 +1,5 @@
 const express = require('express');
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 const {
   getInterventions,
   createIntervention,
@@ -13,8 +13,20 @@ const { protect } = require('../middleware/auth');
 const router = express.Router();
 router.use(protect);
 
+const idParamRule = [
+  param('id').isMongoId().withMessage('Invalid intervention ID format'),
+];
+
+const studentIdParamRule = [
+  param('studentId').isMongoId().withMessage('Invalid student ID format'),
+];
+
 const createRules = [
-  body('student').notEmpty().withMessage('student ID is required'),
+  body('student')
+    .notEmpty()
+    .withMessage('student ID is required')
+    .isMongoId()
+    .withMessage('Invalid student ID format'),
   body('type')
     .isIn(['Mentoring', 'Extra Practice', 'Attendance Monitoring', 'Counselling', 'Peer Support', 'Other'])
     .withMessage('Invalid intervention type'),
@@ -35,15 +47,15 @@ router.get('/', getInterventions);
 router.post('/', createRules, createIntervention);
 
 // PATCH /api/interventions/:id
-router.patch('/:id', updateRules, updateIntervention);
+router.patch('/:id', [...idParamRule, ...updateRules], updateIntervention);
 
 // GET /api/interventions/:id/impact
-router.get('/:id/impact', getImpact);
+router.get('/:id/impact', idParamRule, getImpact);
 
 // ── Student-scoped sub-router (/api/students/:studentId/interventions) ────────
 // mergeParams: true gives access to req.params.studentId
 const studentRouter = express.Router({ mergeParams: true });
 studentRouter.use(protect);
-studentRouter.get('/', getStudentInterventions);
+studentRouter.get('/', studentIdParamRule, getStudentInterventions);
 
 module.exports = { router, studentRouter };

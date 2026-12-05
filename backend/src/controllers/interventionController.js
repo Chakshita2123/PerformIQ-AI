@@ -118,6 +118,11 @@ const createIntervention = async (req, res, next) => {
  */
 const getStudentInterventions = async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0].msg });
+    }
+
     const { student, error, message } = await getOwnedStudent(req.params.studentId, req.user);
     if (error) return res.status(error).json({ success: false, message });
 
@@ -192,6 +197,11 @@ const updateIntervention = async (req, res, next) => {
  */
 const getImpact = async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0].msg });
+    }
+
     const intervention = await Intervention.findById(req.params.id);
     if (!intervention) {
       return res.status(404).json({ success: false, message: 'Intervention not found' });

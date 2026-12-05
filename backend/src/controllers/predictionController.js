@@ -127,6 +127,11 @@ const createPrediction = async (req, res, next) => {
  */
 const getStudentPredictions = async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0].msg });
+    }
+
     const { student, error, message } = await getOwnedStudent(req.params.studentId, req.user);
     if (error) return res.status(error).json({ success: false, message });
 

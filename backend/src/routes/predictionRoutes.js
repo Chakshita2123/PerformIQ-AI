@@ -1,5 +1,5 @@
 const express = require('express');
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 const {
   createPrediction,
   getStudentPredictions,
@@ -13,9 +13,14 @@ const { protect } = require('../middleware/auth');
 const studentRouter = express.Router({ mergeParams: true });
 studentRouter.use(protect);
 
+const studentIdParamRule = [
+  param('studentId').isMongoId().withMessage('Invalid student ID format'),
+];
+
 studentRouter.post(
   '/predict',
   [
+    ...studentIdParamRule,
     body('predictedScore')
       .optional()
       .isFloat({ min: 0, max: 100 })
@@ -24,7 +29,7 @@ studentRouter.post(
   createPrediction
 );
 
-studentRouter.get('/predictions', getStudentPredictions);
+studentRouter.get('/predictions', studentIdParamRule, getStudentPredictions);
 
 // ── Global predictions router ────────────────────────────────────────────────
 // Mounted at: /api/predictions

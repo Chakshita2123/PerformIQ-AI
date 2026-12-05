@@ -1,5 +1,5 @@
 const express = require('express');
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 const { createAssessment, getAssessments } = require('../controllers/assessmentController');
 const { protect } = require('../middleware/auth');
 
@@ -9,6 +9,10 @@ const { protect } = require('../middleware/auth');
 const router = express.Router({ mergeParams: true });
 
 router.use(protect);
+
+const studentIdParamRule = [
+  param('studentId').isMongoId().withMessage('Invalid student ID format'),
+];
 
 const assessmentRules = [
   body('title').trim().notEmpty().withMessage('title is required'),
@@ -21,9 +25,9 @@ const assessmentRules = [
 ];
 
 // POST /api/students/:studentId/assessments
-router.post('/', assessmentRules, createAssessment);
+router.post('/', [...studentIdParamRule, ...assessmentRules], createAssessment);
 
 // GET /api/students/:studentId/assessments
-router.get('/', getAssessments);
+router.get('/', studentIdParamRule, getAssessments);
 
 module.exports = router;

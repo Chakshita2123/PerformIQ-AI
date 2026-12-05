@@ -23,7 +23,7 @@ export default function StudentsPage() {
   const { isAdmin } = useAuth();
 
   const [students, setStudents] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, pages: 1 });
+  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -220,11 +220,11 @@ export default function StudentsPage() {
         )}
 
         {/* Pagination Bar */}
-        {pagination.pages > 1 && (
+        {pagination.totalPages > 1 && (
           <div className="p-3 border-t border-border flex items-center justify-between text-xs text-text-muted bg-subtle/30">
             <span>
               Showing page <strong className="text-text-primary font-mono-num">{pagination.page}</strong> of{' '}
-              <strong className="text-text-primary font-mono-num">{pagination.pages}</strong> ({pagination.total.toLocaleString()} total students)
+              <strong className="text-text-primary font-mono-num">{pagination.totalPages}</strong> ({pagination.total.toLocaleString()} total students)
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -238,7 +238,7 @@ export default function StudentsPage() {
               </button>
               <button
                 type="button"
-                disabled={pagination.page >= pagination.pages}
+                disabled={pagination.page >= pagination.totalPages}
                 onClick={() => fetchStudents(pagination.page + 1)}
                 className="p-1 rounded border border-border bg-panel disabled:opacity-40 hover:bg-subtle"
                 title="Next page"

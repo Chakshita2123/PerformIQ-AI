@@ -157,8 +157,9 @@ export default function AddStudentPage() {
     try {
       const payload = {};
       for (const [key, value] of Object.entries(formData)) {
-        if (value === '') {
-          payload[key] = null;
+        // Omit blank optional fields so Mongoose/validators treat them as unset
+        if (value === '' || value === null || value === undefined) {
+          continue;
         } else if (
           [
             'age',

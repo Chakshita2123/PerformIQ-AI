@@ -27,6 +27,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 const express = require('express');
+const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -40,9 +41,6 @@ const { router: interventionRouter, studentRouter: interventionStudentRouter } =
 const dashboardRoutes = require('./src/routes/dashboardRoutes');
 const ouladRoutes = require('./src/routes/ouladRoutes');
 const errorHandler = require('./src/middleware/errorHandler');
-
-// --- Database ---
-connectDB();
 
 const app = express();
 
@@ -106,13 +104,21 @@ app.use('/api/dashboard', dashboardRoutes);
 // OULAD early warning & benchmarks (Module 3)
 app.use('/api/oulad', ouladRoutes);
 
-// Health check — returns running status, connected database, and environment
+const DB_STATES = {
+  0: 'disconnected',
+  1: 'connected',
+  2: 'connecting',
+  3: 'disconnecting',
+};
+
+// Health check — returns running status, connected database, DB state, and environment
 app.get('/api/health', (req, res) => {
-  const mongoose = require('mongoose');
+  const readyState = mongoose.connection.readyState;
   res.json({
     success: true,
     message: 'PerformIQ API is running',
-    database: mongoose.connection.name,
+    database: mongoose.connection.name || null,
+    dbState: DB_STATES[readyState] || 'unknown',
     environment: process.env.NODE_ENV || 'development',
   });
 });
@@ -126,6 +132,13 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+
+// Connect to MongoDB before accepting HTTP requests
+const startServer = async () => {
+  await connectDB();
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+};
+
+startServer();

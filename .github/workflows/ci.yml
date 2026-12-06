@@ -1,0 +1,95 @@
+name: PerformIQ CI
+
+on:
+  push:
+    branches: [main, endterm-polish]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend — Lint & Test
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Run backend ESLint
+        run: npm run lint
+
+      - name: Configure test environment (secrets or service container)
+        env:
+          SECRET_JWT: ${{ secrets.JWT_SECRET }}
+          SECRET_MONGO_URI_TEST: ${{ secrets.MONGO_URI_TEST }}
+        run: |
+          echo "NODE_ENV=test" >> "$GITHUB_ENV"
+          if [ -n "$SECRET_JWT" ]; then
+            echo "JWT_SECRET=$SECRET_JWT" >> "$GITHUB_ENV"
+          else
+            echo "JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$SECRET_MONGO_URI_TEST" ]; then
+            echo "MONGO_URI_TEST=$SECRET_MONGO_URI_TEST" >> "$GITHUB_ENV"
+          else
+            echo "MONGO_URI_TEST=mongodb://127.0.0.1:27017/performiq_test" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run Jest & Supertest suite (performiq_test)
+        run: npm test
+
+  frontend:
+    name: Frontend — Lint & Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend ESLint
+        run: npm run lint
+
+      - name: Build production bundle with Vite
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'http://localhost:5000/api' }}
+          VITE_SHOW_DEMO_LOGINS: 'false'
+        run: npm run build

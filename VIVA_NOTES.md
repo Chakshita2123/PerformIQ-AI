@@ -20,6 +20,10 @@ This file is your complete study and viva preparation guide. Every concept is ex
 | **Logging** | `backend/server.js` | `morgan('dev')` in development and `morgan('combined')` in production |
 | **Postman** | `docs/PerformIQ.postman_collection.json`, `docs/API.md`, `docs/sample_students.csv` | Collection variables (`{{base_url}}`, `{{token}}`), test scripts auto-saving JWT and resource IDs, `form-data` CSV upload & CSV export requests |
 | **React Full-Stack** | `frontend/src/App.jsx`, `frontend/src/context/AuthContext.jsx`, `frontend/src/api/client.js`, `frontend/src/pages/*.jsx` | Protected routes, Context API auth state, Axios JWT request/401 response interceptors, Recharts charts, `FormData` CSV upload with progress & `Blob` CSV download |
+| **ESLint** | `backend/eslint.config.js`, `frontend/eslint.config.js`, `backend/package.json`, `frontend/package.json` | ESLint v9 flat configs (`npm run lint`) tailored separately for CommonJS Node+Jest and ESM React+JSX |
+| **Testing (Jest + Supertest)** | `backend/jest.config.js`, `backend/tests/setup.js`, `backend/tests/auth.test.js`, `backend/tests/students.test.js`, `backend/server.js` | `require.main === module` export for Supertest, isolated `performiq_test` DB guard, auth & student HTTP tests |
+| **Docker & Compose** | `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, `ml-service/Dockerfile`, `*/.dockerignore` | Multi-stage Vite → Nginx build, `python:3.11-slim` FastAPI container, `env_file` runtime injection, `.dockerignore` secret hygiene, Compose DNS (`http://ml-service:8000`) |
+| **CI/CD (GitHub Actions)** | `.github/workflows/ci.yml` | Automated `push`/`pull_request` pipeline: `npm ci`, ESLint, Jest/Supertest against MongoDB service container or secrets, and Vite production build |
 
 ---
 
@@ -399,5 +403,39 @@ Form elements (`<input>`, `<select>`) whose values are controlled by React state
 
 **Q: Why do you clear the `Content-Type` header on the frontend when uploading a CSV with Axios?**  
 > Our Axios instance sets a default `Content-Type: application/json` header. When sending `FormData`, removing `Content-Type` lets the browser automatically generate `multipart/form-data; boundary=...`, which Multer needs to parse the file boundary.
+
+---
+
+## 14. ESLint, Jest + Supertest, Docker & CI/CD (Phases C–E)
+
+### 1. ESLint Flat Config (`backend/eslint.config.js`, `frontend/eslint.config.js`)
+- Backend uses `sourceType: 'commonjs'` with Node.js and Jest globals; Frontend uses `sourceType: 'module'` with `ecmaFeatures: { jsx: true }` and browser globals.
+- Catches real bugs (`no-undef`, `no-dupe-keys`, `no-unreachable`) as errors so broken code fails CI immediately.
+
+### 2. Jest + Supertest (`backend/tests/*.test.js`, `backend/server.js`)
+- `server.js` checks `if (require.main === module)` before calling `startServer()`, and exports `app`. This lets Supertest invoke Express routes directly in-process without binding port `5000`.
+- `backend/tests/setup.js` sets `NODE_ENV=test` and aborts if `mongoose.connection.name !== 'performiq_test'`, guaranteeing production data is never touched.
+
+### 3. Docker & Docker Compose (`docker-compose.yml`, `*/Dockerfile`, `*/.dockerignore`)
+- **Multi-stage frontend build (`frontend/Dockerfile`)**: Stage 1 (`node:20-alpine`) runs `npm run build`; Stage 2 (`nginx:1.27-alpine`) copies only `dist/` and `nginx.conf` (which routes unknown paths to `index.html` for React Router).
+- **Secret safety**: `.dockerignore` blocks `.env` files during `docker build`. Secrets stay in local `.env` files loaded at runtime via `env_file` in `docker-compose.yml`.
+- **Service networking**: `docker-compose.yml` overrides `ML_SERVICE_URL=http://ml-service:8000` inside the backend container so it finds the ML container by Compose DNS without changing local `.env`.
+
+### 4. GitHub Actions CI (`.github/workflows/ci.yml`)
+- Runs two jobs on every `push` (`main`, `endterm-polish`) and `pull_request` (`main`):
+  - **`backend`**: spins up a `mongo:7` service container with health checks, installs with `npm ci`, runs `npm run lint`, injects `JWT_SECRET` / `MONGO_URI_TEST` from repository secrets (falling back to an ephemeral random secret and the local `mongo:7` service container if secrets are unset), and runs `npm test`.
+  - **`frontend`**: runs `npm ci`, `npm run lint`, and `npm run build`.
+
+### 5. Likely Viva Questions & Answers (Tooling, Docker & CI/CD)
+
+**Q: Why do you use `if (require.main === module)` in `server.js`?**  
+> When running `node server.js`, `require.main === module` is true, so the server connects to MongoDB and listens on port 5000. When Supertest imports `server.js` in Jest, it is false, allowing Supertest to test the Express app directly without port conflicts or hanging handles.
+
+**Q: Why use a multi-stage Dockerfile for the React frontend?**  
+> Building the Vite bundle requires Node.js and `devDependencies`, which are large and unnecessary in production. A multi-stage build discards the Node builder stage and keeps only Nginx + the static `dist/` files, producing a much smaller, more secure image.
+
+**Q: Why does `.github/workflows/ci.yml` use a MongoDB service container instead of hard-coding a database password?**  
+> Hard-coding Atlas credentials in YAML would leak secrets in Git history. Using either GitHub repository `secrets` or an ephemeral `mongo:7` service container keeps credentials out of the repository while testing real Mongoose queries against `performiq_test`.
+
 
 

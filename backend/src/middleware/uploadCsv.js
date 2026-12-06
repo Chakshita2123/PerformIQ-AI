@@ -18,7 +18,7 @@ const ALLOWED_CSV_MIME_TYPES = new Set([
 const uploadCsv = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_CSV_SIZE_BYTES },
-  fileFilter: (req, file, cb) => {
+  fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
     const isCsvExt = ext === '.csv';
     const isAllowedMime = ALLOWED_CSV_MIME_TYPES.has(file.mimetype);

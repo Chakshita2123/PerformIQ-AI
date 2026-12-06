@@ -133,7 +133,8 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-// Connect to MongoDB before accepting HTTP requests
+// Connect to MongoDB before accepting HTTP requests when run directly.
+// Exporting `app` lets Supertest + Jest test routes without binding a port.
 const startServer = async () => {
   await connectDB();
   app.listen(PORT, () => {
@@ -141,4 +142,8 @@ const startServer = async () => {
   });
 };
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;

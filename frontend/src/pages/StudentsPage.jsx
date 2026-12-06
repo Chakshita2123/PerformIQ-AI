@@ -168,7 +168,7 @@ export default function StudentsPage() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-    } catch (err) {
+    } catch {
       setCsvError('Failed to export student CSV.');
     } finally {
       setExporting(false);

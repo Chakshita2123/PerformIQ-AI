@@ -1,0 +1,52 @@
+services:
+  ml-service:
+    build:
+      context: ./ml-service
+    container_name: performiq-ml
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    container_name: performiq-backend
+    env_file:
+      - ./backend/.env
+    environment:
+      PORT: "5000"
+      # Point to the Compose service name while leaving backend/.env unchanged for local dev
+      ML_SERVICE_URL: http://ml-service:8000
+    ports:
+      - "5000:5000"
+    depends_on:
+      ml-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:5000/api
+        VITE_SHOW_DEMO_LOGINS: "true"
+    container_name: performiq-frontend
+    env_file:
+      - ./frontend/.env
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

@@ -148,6 +148,17 @@ npm run dev
 
 Open `http://localhost:5173` in your browser.
 
+### Running with Docker (optional)
+Ensure `backend/.env` and `frontend/.env` exist locally (copied from `.env.example` — MongoDB remains on Atlas, and `.dockerignore` prevents `.env` from being baked into images):
+
+```bash
+# Build and start all 3 containers (ml-service :8000, backend :5000, frontend nginx :5173)
+docker compose up --build
+
+# Stop and remove containers
+docker compose down
+```
+
 ### Optional: seed demo data
 Ensure the ML service is running first, then run from `backend/` (refuses to run if `NODE_ENV=test`):
 ```bash

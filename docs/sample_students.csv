@@ -1,0 +1,6 @@
+studentId,name,age,gender,education_level,school_type,previous_exam_score,previous_gpa,attendance_percentage,assignment_completion_rate,class_participation,study_hours_per_day,study_consistency,revision_frequency,practice_tests_completed,sleep_hours,sleep_quality,stress_level,motivation_level,device_availability,time_management_score,exam_anxiety_level
+CSV_STU_001,Aarav Sharma,19,Male,Undergraduate,Public,74.5,3.1,86.0,82.5,High,3.5,High,Weekly,6,7.0,Good,4,High,Dedicated,78.0,4.2
+CSV_STU_002,Priya Patel,17,Female,High School,Private,52.0,2.3,68.5,55.0,Low,1.5,Low,Rarely,2,5.5,Poor,8,Low,Shared,54.0,8.5
+CSV_STU_003,Rohan Verma,20,Male,Undergraduate,Charter,64.0,,79.0,70.0,Medium,2.5,Medium,Weekly,4,6.5,Fair,6,Medium,Dedicated,68.0,5.5
+CSV_STU_004,Sneha Nair,18,Female,Undergraduate,Public,88.2,3.7,94.0,95.0,High,4.5,High,Daily,10,7.5,Excellent,3,High,Dedicated,89.0,3.1
+CSV_STU_005,Kabir Mehta,16,Other,High School,Public,45.5,1.9,61.0,48.0,Low,1.0,Low,Rarely,1,5.0,Poor,9,Low,None,48.0,9.6

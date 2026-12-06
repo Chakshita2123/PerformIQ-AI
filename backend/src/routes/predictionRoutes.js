@@ -1,9 +1,10 @@
 const express = require('express');
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 const {
   createPrediction,
   getStudentPredictions,
   getAllPredictions,
+  exportPredictions,
 } = require('../controllers/predictionController');
 const { protect } = require('../middleware/auth');
 
@@ -36,6 +37,23 @@ studentRouter.get('/predictions', studentIdParamRule, getStudentPredictions);
 // Supports ?risk=High|Medium|Low query param
 const globalRouter = express.Router();
 globalRouter.use(protect);
-globalRouter.get('/', getAllPredictions);
+
+const predictionFilterRules = [
+  query('risk')
+    .optional()
+    .isIn(['High', 'Medium', 'Low'])
+    .withMessage('risk must be High, Medium, or Low'),
+  query('riskLevel')
+    .optional()
+    .isIn(['High', 'Medium', 'Low'])
+    .withMessage('riskLevel must be High, Medium, or Low'),
+  query('source')
+    .optional()
+    .isIn(['module1', 'manual'])
+    .withMessage('source must be module1 or manual'),
+];
+
+globalRouter.get('/', predictionFilterRules, getAllPredictions);
+globalRouter.get('/export', predictionFilterRules, exportPredictions);
 
 module.exports = { studentRouter, globalRouter };

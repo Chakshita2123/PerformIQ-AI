@@ -4,6 +4,7 @@ const Prediction = require('../models/Prediction');
 const Student = require('../models/Student');
 const { getOwnedStudent, getRiskLevel } = require('../utils/scopeCheck');
 const { generateRecommendations } = require('../utils/recommendations');
+const { formatCsvRow } = require('../utils/csvExport');
 
 // The 37 input features expected by the scikit-learn pipeline (HistGradientBoostingRegressor)
 const FEATURE_COLUMNS = [
@@ -144,25 +145,44 @@ const getStudentPredictions = async (req, res, next) => {
 };
 
 /**
+ * Shared filter builder for prediction listing and CSV export.
+ * Enforces teacher scoping and optional risk / source query filters.
+ */
+const buildPredictionFilter = async (req) => {
+  const predictionFilter = {};
+
+  if (req.user.role === 'teacher') {
+    const myStudents = await Student.find(
+      { assignedTeacher: req.user._id },
+      '_id'
+    );
+    predictionFilter.student = { $in: myStudents.map((s) => s._id) };
+  }
+
+  const risk = req.query.risk || req.query.riskLevel;
+  if (risk) {
+    predictionFilter.riskLevel = risk;
+  }
+
+  if (req.query.source) {
+    predictionFilter.source = req.query.source;
+  }
+
+  return predictionFilter;
+};
+
+/**
  * GET /api/predictions?risk=High
  * Returns predictions across all students (scoped to teacher).
  */
 const getAllPredictions = async (req, res, next) => {
   try {
-    let studentFilter = {};
-    if (req.user.role === 'teacher') {
-      const myStudents = await Student.find(
-        { assignedTeacher: req.user._id },
-        '_id'
-      );
-      const myStudentIds = myStudents.map((s) => s._id);
-      studentFilter = { student: { $in: myStudentIds } };
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0].msg });
     }
 
-    const predictionFilter = { ...studentFilter };
-    if (req.query.risk) {
-      predictionFilter.riskLevel = req.query.risk;
-    }
+    const predictionFilter = await buildPredictionFilter(req);
 
     const predictions = await Prediction.find(predictionFilter)
       .sort({ createdAt: -1 })
@@ -174,4 +194,66 @@ const getAllPredictions = async (req, res, next) => {
   }
 };
 
-module.exports = { createPrediction, getStudentPredictions, getAllPredictions };
+/**
+ * GET /api/predictions/export?risk=High
+ * Streams teacher-scoped, filter-aware predictions as a CSV download.
+ */
+const exportPredictions = async (req, res, next) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0].msg });
+    }
+
+    const predictionFilter = await buildPredictionFilter(req);
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="predictions-export.csv"');
+
+    const headers = [
+      'studentId',
+      'studentName',
+      'predictedScore',
+      'riskLevel',
+      'recommendations',
+      'source',
+      'missingFieldsCount',
+      'createdAt',
+    ];
+    res.write(formatCsvRow(headers));
+
+    const cursor = Prediction.find(predictionFilter)
+      .sort({ createdAt: -1 })
+      .populate('student', 'name studentId')
+      .cursor();
+
+    for await (const pred of cursor) {
+      res.write(
+        formatCsvRow([
+          pred.student?.studentId || '',
+          pred.student?.name || '',
+          pred.predictedScore,
+          pred.riskLevel,
+          Array.isArray(pred.recommendations) ? pred.recommendations.join('; ') : '',
+          pred.source,
+          pred.missingFieldsCount,
+          pred.createdAt ? pred.createdAt.toISOString() : '',
+        ])
+      );
+    }
+
+    res.end();
+  } catch (err) {
+    if (!res.headersSent) {
+      return next(err);
+    }
+    res.end();
+  }
+};
+
+module.exports = {
+  createPrediction,
+  getStudentPredictions,
+  getAllPredictions,
+  exportPredictions,
+};

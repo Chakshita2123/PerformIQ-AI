@@ -31,6 +31,15 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  // Multer file-upload errors (e.g. file exceeds 2 MB limit)
+  if (err.name === 'MulterError') {
+    const message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'File too large. Maximum size is 2 MB.'
+        : err.message;
+    return res.status(400).json({ success: false, message });
+  }
+
   // JWT errors (handled in auth middleware, but kept here as fallback)
   if (err.name === 'JsonWebTokenError') {
     return res.status(401).json({ success: false, message: 'Invalid token' });

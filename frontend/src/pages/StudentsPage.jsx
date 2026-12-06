@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -11,7 +11,11 @@ import {
   ChevronLeft,
   ChevronRight,
   UserPlus,
-  RefreshCw,
+  Upload,
+  Download,
+  X,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 
 /**
@@ -32,26 +36,41 @@ export default function StudentsPage() {
   const [riskFilter, setRiskFilter] = useState('');
   const [sortField, setSortField] = useState('latestPredictedScore:asc');
 
+  // CSV Import / Export state
+  const fileInputRef = useRef(null);
+  const [importing, setImporting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [importSummary, setImportSummary] = useState(null);
+  const [csvError, setCsvError] = useState('');
+  const [exporting, setExporting] = useState(false);
+
+  const buildFilterParams = () => {
+    const [field, dir] = sortField.split(':');
+    const sortDirection = dir || 'asc';
+    const params = {
+      sortBy: field,
+      sortOrder: sortDirection,
+      order: sortDirection,
+    };
+
+    if (search.trim()) {
+      params.search = search.trim();
+    }
+    if (riskFilter) {
+      params.riskLevel = riskFilter;
+    }
+    return params;
+  };
+
   const fetchStudents = async (targetPage = 1) => {
     setLoading(true);
     setError('');
     try {
-      const [field, dir] = sortField.split(':');
-      const sortDirection = dir || 'asc';
       const params = {
         page: targetPage,
         limit: pagination.limit,
-        sortBy: field,
-        sortOrder: sortDirection,
-        order: sortDirection,
+        ...buildFilterParams(),
       };
-
-      if (search.trim()) {
-        params.search = search.trim();
-      }
-      if (riskFilter) {
-        params.riskLevel = riskFilter;
-      }
 
       const res = await api.get('/students', { params });
       if (res.data?.success && res.data?.data) {
@@ -76,8 +95,97 @@ export default function StudentsPage() {
     fetchStudents(1);
   };
 
+  const handleImportClick = () => {
+    setCsvError('');
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    // Reset input so the user can re-upload the same file after fixing rows
+    e.target.value = '';
+    if (!file) return;
+
+    setImporting(true);
+    setUploadProgress(0);
+    setCsvError('');
+    setImportSummary(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await api.post('/students/import', formData, {
+        // Let the browser set multipart/form-data with its boundary instead of application/json
+        transformRequest: [
+          (data, headers) => {
+            if (headers?.delete) {
+              headers.delete('Content-Type');
+            } else if (headers) {
+              delete headers['Content-Type'];
+            }
+            return data;
+          },
+        ],
+        onUploadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            setUploadProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
+          }
+        },
+      });
+
+      if (res.data?.success && res.data?.data) {
+        setImportSummary(res.data.data);
+        if (res.data.data.importedCount > 0) {
+          fetchStudents(1);
+        }
+      } else {
+        setCsvError(res.data?.message || 'CSV import failed.');
+      }
+    } catch (err) {
+      setCsvError(err.response?.data?.message || 'Failed to upload CSV file.');
+    } finally {
+      setImporting(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    setCsvError('');
+    try {
+      const res = await api.get('/students/export', {
+        params: buildFilterParams(),
+        responseType: 'blob',
+      });
+
+      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'students-export.csv');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setCsvError('Failed to export student CSV.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {/* Hidden file picker for CSV import */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        onChange={handleFileSelected}
+        className="hidden"
+      />
+
       {/* ── Page Header ────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
         <div>
@@ -89,7 +197,33 @@ export default function StudentsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleImportClick}
+            disabled={importing}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-text-primary bg-panel border border-border hover:bg-subtle rounded-lg transition-colors disabled:opacity-50"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>
+              {importing
+                ? uploadProgress > 0 && uploadProgress < 100
+                  ? `Uploading ${uploadProgress}%...`
+                  : 'Importing...'
+                : 'Import CSV'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={exporting}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-text-primary bg-panel border border-border hover:bg-subtle rounded-lg transition-colors disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
+          </button>
+
           {isAdmin && (
             <Link
               to="/students/new"
@@ -101,6 +235,81 @@ export default function StudentsPage() {
           )}
         </div>
       </div>
+
+      {/* ── CSV Import / Export Feedback ───────────────────────────────────── */}
+      {csvError && (
+        <div
+          role="alert"
+          className="p-3 bg-risk-high-bg border border-risk-high-border rounded-xl text-xs text-risk-high-text flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{csvError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCsvError('')}
+            className="p-1 hover:opacity-75"
+            aria-label="Dismiss error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {importSummary && (
+        <div className="p-4 bg-panel border border-border rounded-xl space-y-3 text-xs">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              {importSummary.failedCount === 0 ? (
+                <CheckCircle2 className="w-4 h-4 text-risk-low-text flex-shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-risk-medium-text flex-shrink-0" />
+              )}
+              <div>
+                <h2 className="font-semibold text-text-primary">CSV import summary</h2>
+                <p className="text-text-muted mt-0.5">
+                  Processed <strong className="font-mono-num text-text-primary">{importSummary.totalRows}</strong> row(s):{' '}
+                  <strong className="font-mono-num text-risk-low-text">{importSummary.importedCount} imported</strong>,{' '}
+                  <strong className="font-mono-num text-risk-high-text">{importSummary.failedCount} failed</strong>.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setImportSummary(null)}
+              className="p-1 text-text-muted hover:text-text-primary"
+              aria-label="Close import summary"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {importSummary.errors?.length > 0 && (
+            <div className="max-h-48 overflow-y-auto border border-border rounded-lg">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-subtle/60 border-b border-border text-text-muted">
+                  <tr>
+                    <th className="py-2 px-3 font-medium">Row</th>
+                    <th className="py-2 px-3 font-medium">Field</th>
+                    <th className="py-2 px-3 font-medium">Reason</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {importSummary.errors.map((err, idx) => (
+                    <tr key={`${err.row}-${err.field}-${idx}`}>
+                      <td className="py-1.5 px-3 font-mono-num text-text-primary">{err.row}</td>
+                      <td className="py-1.5 px-3 font-mono-num text-text-muted">{err.field}</td>
+                      <td className="py-1.5 px-3 text-risk-high-text">{err.message}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── Search & Filter Controls ───────────────────────────────────────── */}
       <div className="p-4 bg-panel border border-border rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3">

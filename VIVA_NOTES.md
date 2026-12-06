@@ -1,10 +1,25 @@
 # VIVA_NOTES.md — Plain-English Explanation of Every Concept
 
-This file is your complete study and viva preparation guide. Every concept across Phase 1, Phase 2, and Phase 3 is explained with:
+This file is your complete study and viva preparation guide. Every concept is explained with:
+- **Syllabus topic → file mapping** for Backend Engineering-II
 - **What it is** in plain English
-- **Why we use it**
 - **Architecture & line-by-line code explanation**
 - **Likely viva questions with concise, high-scoring answers**
+
+---
+
+## 0. Backend Engineering-II Syllabus Topic → File Mapping
+
+| Syllabus Topic | Where It Is Implemented | Key Concepts Demonstrated |
+|----------------|-------------------------|---------------------------|
+| **Express & REST API** | `backend/server.js`, `backend/src/routes/*.js`, `backend/src/controllers/*.js` | Resource-oriented routes (`/api/auth`, `/api/students`, `/api/interventions`, `/api/predictions`, `/api/dashboard`, `/api/oulad`), HTTP verbs (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `429`, `503`), route ordering (`/export`, `/import` before `/:id`), `mergeParams: true` nested routers |
+| **Middleware** | `backend/server.js`, `backend/src/middleware/auth.js`, `backend/src/middleware/errorHandler.js`, `backend/src/middleware/uploadCsv.js` | Security headers (`helmet`), `cors` allow-list, `express-rate-limit` on `/api/auth`, JWT verification (`protect`), RBAC (`requireRole('admin')`), 4-arg centralized `errorHandler` |
+| **Input Validation** | `backend/src/utils/studentValidator.js`, `backend/src/routes/*.js` | Declarative `STUDENT_FIELD_RULES` table generating `express-validator` chains (`buildStudentValidators`) and validating CSV rows (`validateStudentRow`) without duplicating rules |
+| **Multer File Upload & CSV** | `backend/src/middleware/uploadCsv.js`, `backend/src/controllers/studentController.js`, `backend/src/utils/csvExport.js` | `multer.memoryStorage()`, `.csv`-only filter, 2 MB limit, `csv-parse/sync` (`bom: true`), per-row `{ row, field, message }` report, manual RFC 4180 CSV quoting & `.cursor()` streaming |
+| **MongoDB & Mongoose** | `backend/src/config/db.js`, `backend/src/models/*.js`, `backend/src/controllers/dashboardController.js` | Schemas, enums, min/max constraints, indexes (text index on `name`/`studentId`), `select: false` on `passwordHash`, `populate`, `insertMany`, aggregation pipelines (`$match`, `$group`, `$lookup`, `$unwind`), `.cursor()` streaming, isolated `performiq_test` DB |
+| **Logging** | `backend/server.js` | `morgan('dev')` in development and `morgan('combined')` in production |
+| **Postman** | `docs/PerformIQ.postman_collection.json`, `docs/API.md`, `docs/sample_students.csv` | Collection variables (`{{base_url}}`, `{{token}}`), test scripts auto-saving JWT and resource IDs, `form-data` CSV upload & CSV export requests |
+| **React Full-Stack** | `frontend/src/App.jsx`, `frontend/src/context/AuthContext.jsx`, `frontend/src/api/client.js`, `frontend/src/pages/*.jsx` | Protected routes, Context API auth state, Axios JWT request/401 response interceptors, Recharts charts, `FormData` CSV upload with progress & `Blob` CSV download |
 
 ---
 
@@ -346,5 +361,43 @@ Form elements (`<input>`, `<select>`) whose values are controlled by React state
 ### 6. Configurable Demo Accounts (`VITE_SHOW_DEMO_LOGINS`)
 - In local development and viva presentations, demo quick-fill buttons simplify evaluation.
 - For public cloud deployment, setting `VITE_SHOW_DEMO_LOGINS=false` in the production environment automatically conceals test credentials from the UI.
+
+---
+
+## 13. CSV Import & Streaming Export (Phase A)
+
+### 1. Multer Memory Storage (`backend/src/middleware/uploadCsv.js`)
+- **Why `memoryStorage()` instead of `diskStorage()`?** Disk storage leaves temporary files on the server that must be cleaned up manually (and causes trouble on read-only/ephemeral containers). Since CSV uploads are capped at **2 MB**, keeping the file in RAM (`req.file.buffer`) is fast, clean, and leaves zero temp files behind.
+- **File filter & limit:** `fileFilter` checks both the `.csv` extension and allowed CSV MIME types, and `limits: { fileSize: 2 * 1024 * 1024 }` rejects oversized files. `errorHandler.js` catches `MulterError` (`LIMIT_FILE_SIZE`) and returns HTTP `400`.
+
+### 2. Shared Validation Rules (`backend/src/utils/studentValidator.js`)
+- Rather than duplicating 39 field checks in two places, `STUDENT_FIELD_RULES` defines each field's `type`, `min`/`max`, `values` enum, and error message once.
+- `buildStudentValidators(isCreate)` builds `express-validator` chains for `POST /api/students` and `PUT /api/students/:id`.
+- `validateStudentRow(rawRow)` runs the exact same checks synchronously on every parsed CSV row, trims strings, skips blank optional cells, and returns `{ data, errors }`.
+
+### 3. Row-Level Import Report (`importStudents`)
+- Uses `csv-parse/sync` with `{ columns: true, skip_empty_lines: true, trim: true, bom: true }` (`bom: true` strips the invisible UTF-8 BOM that Excel adds to CSVs).
+- Tracks `rowNumber = index + 2` (row 1 is the header), checks duplicate `studentId` values both within the CSV and against existing MongoDB records, inserts valid documents with `Student.insertMany`, and forces `assignedTeacher = req.user._id` for teachers.
+
+### 4. Manual CSV Quoting & Streaming Export (`csvExport.js`, `exportStudents`, `exportPredictions`)
+- **RFC 4180 Quoting (`escapeCsvValue`):** Any cell containing a comma `,`, double quote `"`, or newline (`\r`/`\n`) is wrapped in `"..."` with internal quotes doubled (`""`). For example, `"Attendance under 75%; Low hours"` stays in one cell even if a recommendation or name contains a comma.
+- **Streaming with Mongoose `.cursor()`:** Instead of loading thousands of documents into one huge array/string in RAM, `exportStudents` and `exportPredictions` iterate `for await (const doc of Model.find(...).cursor())` and write each formatted row directly to `res.write(...)`, keeping memory usage constant (`O(1)`).
+
+### 5. Route Ordering in Express (`studentRoutes.js`)
+- `GET /api/students/export` and `POST /api/students/import` are registered **before** `GET /api/students/:id`. Otherwise Express would match `"export"` as `:id`, and `param('id').isMongoId()` would reject it with `400 Invalid student ID format`.
+
+### 6. Likely Viva Questions & Answers (CSV Import/Export)
+
+**Q: Why did you use `multer.memoryStorage()` instead of saving CSV files to an `uploads/` folder?**  
+> Because our CSV limit is 2 MB, storing the buffer in memory avoids creating temporary files on disk that have to be deleted after parsing and works cleanly across stateless containers.
+
+**Q: Why must `/students/export` be defined before `/students/:id` in Express?**  
+> Express matches routes in the order they are registered. If `/:id` comes first, a request to `/students/export` treats `"export"` as the `:id` parameter and fails MongoDB ObjectId validation.
+
+**Q: How does streaming with `.cursor()` help when exporting 5,000+ students?**  
+> A normal `.find()` loads every document into Node.js memory at once before building the CSV string. `.cursor()` fetches documents in batches from MongoDB and writes each CSV line immediately to the HTTP response stream, keeping server memory usage low.
+
+**Q: Why do you clear the `Content-Type` header on the frontend when uploading a CSV with Axios?**  
+> Our Axios instance sets a default `Content-Type: application/json` header. When sending `FormData`, removing `Content-Type` lets the browser automatically generate `multipart/form-data; boundary=...`, which Multer needs to parse the file boundary.
 
 

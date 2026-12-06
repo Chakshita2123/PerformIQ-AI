@@ -1,19 +1,17 @@
-# PerformIQ-AI
+# PerformIQ AI
 
-> **AI-powered student performance prediction and early-intervention management system.**  
-> Built as an academic capstone project demonstrating end-to-end ML integration: data science notebooks → trained model → REST API → React dashboard.
+> **Student performance prediction and early-intervention management system.**  
+> Full-stack academic capstone integrating a React frontend, Node.js/Express REST API, MongoDB Atlas database, and a Python FastAPI machine-learning inference service.
 
 ---
 
 ## What it does
 
-Many educational institutions identify struggling students too late — only after they have already failed an exam or dropped out.  
-**PerformIQ-AI** addresses this by combining two independent ML modules with a live web application:
+Educational institutions often spot struggling students only after they fail an exam or drop out. **PerformIQ AI** supports a continuous **prediction → identification → intervention → monitoring** loop:
 
-1. **Module 1 — Exam Score Prediction** uses a HistGradientBoostingRegressor trained on 37 student-lifestyle, academic, and socioeconomic features to predict a student's upcoming exam score (0–100). The prediction drives a risk badge (High / Medium / Low) and a set of rule-based, actionable recommendations.
-2. **Module 3 — OULAD Early Warning** applies a gradient-boosted model trained on the Open University Learning Analytics Dataset to flag students who are at risk of withdrawal or failure before the first graded assignment, based on early VLE (Virtual Learning Environment) interaction patterns.
-
-Teachers and administrators use the dashboard to monitor risk levels, record assessments, plan and track interventions, and measure their impact — all in one place.
+1. **Module 1 — Exam Score Prediction (Live API):** A `HistGradientBoostingRegressor` pipeline trained on 37 pre-exam academic, study-habit, wellbeing, and background features predicts a student's exam score (`0–100`), assigns a risk level (`High` < 50, `Medium` 50–59.99, `Low` ≥ 60), and generates up to 4 rule-based recommendations.
+2. **Module 3 — OULAD Early Warning (Pre-computed Benchmarks):** Stores and visualizes early-warning risk cohorts, cutoff-day ROC-AUC benchmarks, and weekly Virtual Learning Environment (VLE) engagement patterns from the Open University Learning Analytics Dataset.
+3. **Teacher & Admin Workflow:** Teachers manage their assigned students, bulk import/export CSV rosters, record assessments, assign interventions (`planned` → `ongoing` → `completed`), and measure pre/post score impact. Admins oversee all teachers and students across the institution.
 
 ---
 
@@ -21,248 +19,184 @@ Teachers and administrators use the dashboard to monitor risk levels, record ass
 
 ```mermaid
 flowchart LR
-    Browser["Browser\n(React / Vite)"]
-    API["Express.js API\n:5000"]
-    ML["FastAPI ML Service\n:8000"]
-    DB["MongoDB Atlas\n(performiq)"]
+    Browser["Frontend\nReact + Vite (:5173)"]
+    API["Backend API\nNode.js + Express 4 (:5000)"]
+    ML["ML Service\nPython + FastAPI (:8000)"]
+    DB["MongoDB Atlas\n(performiq / performiq_test)"]
 
-    Browser -->|"REST + JWT"| API
+    Browser -->|"REST + Bearer JWT"| API
     API -->|"POST /predict\nPOST /predict-batch"| ML
     API -->|"Mongoose ODM"| DB
-    ML -->|"joblib pipeline"| Model["performiq_model.joblib\n(HistGBR sklearn pipeline)"]
+    ML -->|"joblib pipeline"| Model["performiq_model.joblib"]
 ```
 
-The three services run as independent processes and are connected via environment variables.  
-The ML service has no database; it is a stateless inference layer.
+| Service | Directory | Responsibility |
+|---------|-----------|----------------|
+| **Backend** | `backend/` | JWT auth, RBAC (`admin` / `teacher`), Mongoose models, `express-validator`, Multer CSV import, streaming CSV export, aggregation dashboard, ML proxy |
+| **Frontend** | `frontend/` | React 18 SPA, protected routes, Axios JWT interceptors, Recharts visualizations, CSV import/export UI |
+| **ML Service** | `ml-service/` | Stateless FastAPI server loading `performiq_model.joblib` at startup (`POST /predict`, `POST /predict-batch`, `GET /health`) |
 
 ---
 
 ## Tech stack
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | React 18, Vite, Tailwind CSS, React Router v6, Recharts, Axios |
-| Backend | Node.js 20, Express 5, Mongoose, JWT, bcrypt, express-rate-limit |
-| ML service | Python 3.11, FastAPI, scikit-learn 1.9, pandas 3.0, joblib 1.5, uvicorn |
-| Database | MongoDB Atlas (Mongoose schemas) |
-| Notebooks | Jupyter, pandas, scikit-learn, matplotlib, seaborn |
+| Layer | Technologies |
+|-------|-------------|
+| **Frontend** | React 18, Vite, Tailwind CSS, React Router v6, Recharts, Axios, Lucide icons |
+| **Backend** | Node.js, Express 4 (`^4.19.2`), Mongoose 8, JWT (`jsonwebtoken`), `bcryptjs`, `express-validator`, `multer`, `csv-parse`, `helmet`, `cors`, `morgan`, `express-rate-limit`, `axios` |
+| **ML Service** | Python 3.11+, FastAPI, Uvicorn, scikit-learn `1.9.0`, pandas `3.0.5`, numpy `2.5.1`, joblib `1.5.3` |
+| **Database** | MongoDB Atlas |
 
 ---
 
-## Features
+## Setup instructions
 
-- **Risk prediction** — ML-predicted exam score + High / Medium / Low risk badge for every student
-- **Actionable recommendations** — Rule-based engine generates up to 5 personalised advice items per prediction
-- **Assessment tracking** — Record multiple exam scores per student; interactive line chart on the profile page
-- **Intervention management** — Create, update and filter interventions; impact analysis (pre/post score delta)
-- **Dashboard analytics** — Risk pie chart, intervention status bar chart, top recommendation reasons aggregated across all students in scope
-- **OULAD early warning** — Day-40 / Day-60 / Day-180 ROC-AUC benchmarks and at-risk student cohort (Module 3)
-- **Role-aware access** — Admins see everything; teachers see only their own assigned students
-- **Batch seeding** — Seed script populates 5000 students, 5000 predictions, ~25k assessments, and ~5000 simulated interventions for realistic demo data
+### Prerequisites
+- Node.js 20+ and npm
+- Python 3.11+ and `pip`
+- A MongoDB Atlas cluster (Free Tier M0 works)
 
----
+### 1. MongoDB Atlas setup
+1. Create a free cluster in [MongoDB Atlas](https://www.mongodb.com/atlas).
+2. Under **Database Access**, create a database user with read/write permissions.
+3. Under **Network Access**, add your IP address (or `0.0.0.0/0` for development).
+4. Copy the **Drivers** connection string (`mongodb+srv://...`) and create two database URIs using the same cluster:
+   - `MONGO_URI` pointing to `/performiq`
+   - `MONGO_URI_TEST` pointing to `/performiq_test` (strictly isolated for tests)
 
-## ML Results
-
-### Module 1 — Exam Score Prediction
-
-| Metric | Value |
-|--------|-------|
-| Algorithm | HistGradientBoostingRegressor (sklearn pipeline) |
-| R² (test set) | **0.66** |
-| MAE (test set) | **7.3 points** |
-| Features | 37 (numerical + categorical with imputation) |
-| Missing-value handling | `SimpleImputer` (most-frequent for categorical, median for numerical) |
-
-The model was trained and evaluated on `data/final_student_exam_performance.csv` with an 80/20 train/test split. See `notebooks/` for the full training notebook.
-
-### Module 3 — OULAD Early Warning
-
-| Day cut-off | ROC-AUC |
-|-------------|---------|
-| Day 40 | **0.81** |
-| Day 60 | **0.84** |
-| Day 180 | **0.94** |
-
-Trained on the Open University Learning Analytics Dataset (OULAD) using VLE interaction counts up to the specified day. Higher day cut-offs provide more information and therefore better discrimination.
-
----
-
-## Real vs Simulated data
-
-> [!IMPORTANT]
-> The seed script creates simulated records for demo purposes. These are **not real research findings**.
-
-| Data | Source | Flag |
-|------|--------|------|
-| 5000 students (features) | Sampled from `data/final_student_exam_performance.csv` | `isSeeded: true` |
-| ML predictions | Real inference via `/predict-batch` endpoint | `source: "module1"` |
-| Assessments | Simulated from `previous_exam_score` ± Gaussian noise | `isSimulated: true` |
-| Interventions | Simulated (65% completed, 20% ongoing, 15% planned) | `isSimulated: true` |
-| Impact scores | Simulated improvement applied to seeded scores | `isSimulated: true` |
-
-**Warning:** Simulated intervention outcomes do not prove that any intervention is effective. They exist only to populate the dashboard for demonstration purposes.
-
----
-
-## Known limitations
-
-- The exam-performance dataset has a synthetic structure (all numeric fields capped at round values such as stress = 1–10). Real-world data will differ.
-- The model also receives background details (such as gender, family income and location). They are never used to explain a risk or to suggest actions, and in testing they had little effect.
-- `device_availability` has a literal string `"None"` in the CSV (meaning no device). The ML service converts this to `null` before inference to match how pandas `read_csv` treated it during training (see `ml-service/main.py#clean_features`).
-- Storing the JWT in `localStorage` is convenient but exposes it to XSS attacks. For production, prefer `httpOnly` cookies with CSRF protection.
-- The OULAD early-warning module stores aggregated benchmark results in MongoDB; it does not predict individual students from live VLE data in this release.
-- Simulated assessments and interventions have fixed random seed (`SEED_RANDOM_SEED`) for reproducibility, not randomness.
-
----
-
-## Quick-start (5 minutes)
-
-**Prerequisites:** Node.js ≥ 20, Python ≥ 3.11, MongoDB Atlas cluster, Git.
-
+### 2. ML service setup (`ml-service/`)
 ```bash
-# 1. Clone
-git clone https://github.com/<you>/PerformIQ-AI.git
-cd PerformIQ-AI
-
-# 2. Backend
-cd backend
-cp .env.example .env          # fill in MONGO_URI, MONGO_URI_TEST, JWT_SECRET
-npm install
-npm run seed                  # creates demo users + 5000 students (takes ~3 min)
-node server.js                # API on http://localhost:5000
-
-# 3. ML service (new terminal)
 cd ml-service
 python -m venv venv
-venv\Scripts\activate         # Windows  |  source venv/bin/activate on macOS/Linux
-pip install -r requirements.txt
-uvicorn main:app --host 127.0.0.1 --port 8000
 
-# 4. Frontend (new terminal)
-cd frontend
-cp .env.example .env          # or leave defaults for local dev
+# Windows PowerShell:
+venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source venv/bin/activate
+
+pip install -r requirements.txt
+```
+See [ml-service/.env.example](ml-service/.env.example) for CLI launch options (the ML service does not require a `.env` file).
+
+### 3. Backend setup (`backend/`)
+```bash
+cd backend
+cp .env.example .env
 npm install
-npm run dev                   # app on http://localhost:5173
+```
+Edit `backend/.env` and fill in `MONGO_URI`, `MONGO_URI_TEST`, a strong random `JWT_SECRET`, and your demo passwords.
+
+Generate a strong `JWT_SECRET`:
+```bash
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 ```
 
-**Demo logins** (printed by seed script, also shown on login page):
-
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | `admin@performiq.ai` | `AdminDemo123!` |
-| Teacher 1 | `teacher1@performiq.ai` | `TeacherDemo123!` |
-| Teacher 2 | `teacher2@performiq.ai` | `TeacherDemo123!` |
-| Teacher 3 | `teacher3@performiq.ai` | `TeacherDemo123!` |
-
-> These are **demo-only** credentials. Change all passwords before any public deployment.
+### 4. Frontend setup (`frontend/`)
+```bash
+cd frontend
+cp .env.example .env
+npm install
+```
 
 ---
 
-## Full setup
+## Environment variables
 
-### Backend environment variables
+### Backend ([backend/.env.example](backend/.env.example))
+| Variable | Description | Default / Example |
+|----------|-------------|-------------------|
+| `NODE_ENV` | Runtime environment (`development`, `test`, `production`) | `development` |
+| `MONGO_URI` | MongoDB Atlas URI for the main database | `mongodb+srv://.../performiq` |
+| `MONGO_URI_TEST` | MongoDB Atlas URI for isolated test runs | `mongodb+srv://.../performiq_test` |
+| `JWT_SECRET` | Secret key used to sign/verify JWTs | *(generate 64 random bytes)* |
+| `JWT_EXPIRES_IN` | JWT expiration window | `7d` |
+| `PORT` | Express HTTP port | `5000` |
+| `CORS_ORIGIN` | Comma-separated allowed frontend origins | `http://localhost:5173` |
+| `AUTH_RATE_LIMIT` | Max auth requests per 15 min per IP | `10` |
+| `ML_SERVICE_URL` | Base URL of the FastAPI ML service | `http://localhost:8000` |
+| `SEED_RANDOM_SEED` | Seed for deterministic data generation | `42` |
+| `DEMO_ADMIN_PASSWORD` | Password used by the seed script for the demo admin | *(set in `.env`)* |
+| `DEMO_TEACHER_PASSWORD` | Password used by the seed script for demo teachers | *(set in `.env`)* |
 
-See [`backend/.env.example`](backend/.env.example) for a fully documented template. Key variables:
+> **Production guard:** When `NODE_ENV=production`, `backend/server.js` refuses to start if `JWT_SECRET`, `DEMO_ADMIN_PASSWORD`, or `DEMO_TEACHER_PASSWORD` still use placeholder/default values.
 
-| Variable | Purpose |
-|----------|---------|
-| `MONGO_URI` | Atlas URI for the production database |
-| `MONGO_URI_TEST` | Separate Atlas URI for the test database (never the same as production) |
-| `JWT_SECRET` | Long random secret — generate with `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
-| `ML_SERVICE_URL` | Base URL of the FastAPI service (default: `http://localhost:8000`) |
-| `NODE_ENV` | Set to `production` in live deployments |
-| `AUTH_RATE_LIMIT` | Max login attempts per 15 min per IP (default: 10) |
-
-### Frontend environment variables
-
-| Variable | Purpose |
-|----------|---------|
-| `VITE_API_URL` | Full base URL of the backend API |
-| `VITE_SHOW_DEMO_LOGINS` | Show demo account hints on login page (`true`/`false`) |
-
-### ML service
-
-The FastAPI service takes no `.env` file. All options are CLI flags passed to `uvicorn`. See [`ml-service/.env.example`](ml-service/.env.example).
+### Frontend ([frontend/.env.example](frontend/.env.example))
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `VITE_API_URL` | Base URL of the Express API | `http://localhost:5000/api` |
+| `VITE_SHOW_DEMO_LOGINS` | Show demo account hints on the login screen (`true`/`false`) | `true` |
 
 ---
 
-## Running tests
+## How to run
+
+Start each service in its own terminal from the repository root:
 
 ```bash
-# Backend (runs both test suites against performiq_test database)
-cd backend
-npm test
+# Terminal 1 — ML Service (port 8000)
+cd ml-service
+uvicorn main:app --host 127.0.0.1 --port 8000
 
-# Expected: 155 tests passing (41 Phase-1 + 114 Phase-2/3)
+# Terminal 2 — Backend API (port 5000)
+cd backend
+npm run dev
+
+# Terminal 3 — Frontend (port 5173)
+cd frontend
+npm run dev
 ```
 
-Tests are isolated to the `performiq_test` database (set via `MONGO_URI_TEST`).  
-They never read from or write to the production `performiq` database.
+Open `http://localhost:5173` in your browser.
+
+### Optional: seed demo data
+Ensure the ML service is running first, then run from `backend/` (refuses to run if `NODE_ENV=test`):
+```bash
+cd backend
+npm run seed
+```
+This upserts the 4 demo users, imports 5,000 sampled students (`isSeeded: true`), runs batch ML predictions, generates simulated assessments and interventions (`isSimulated: true`), and imports the Module 3 OULAD CSVs.
 
 ---
 
-## API reference
+## Demo accounts
 
-See [`docs/API.md`](docs/API.md) for a full endpoint reference with request/response examples.
+After running `npm run seed` (or creating accounts via `POST /api/auth/register`), these demo user emails exist in the database:
 
-A ready-to-import Postman collection is at [`docs/PerformIQ.postman_collection.json`](docs/PerformIQ.postman_collection.json). The Login request automatically saves the token to a collection variable used by all other requests.
+| Role | Email | Password source |
+|------|-------|-----------------|
+| **Admin** | `admin@performiq.ai` | `DEMO_ADMIN_PASSWORD` in `backend/.env` |
+| **Teacher 1** | `teacher1@performiq.ai` | `DEMO_TEACHER_PASSWORD` in `backend/.env` |
+| **Teacher 2** | `teacher2@performiq.ai` | `DEMO_TEACHER_PASSWORD` in `backend/.env` |
+| **Teacher 3** | `teacher3@performiq.ai` | `DEMO_TEACHER_PASSWORD` in `backend/.env` |
 
----
-
-## Screenshots
-
-> Add screenshots to `docs/screenshots/` — see [`docs/screenshots/SCREENSHOTS.md`](docs/screenshots/SCREENSHOTS.md) for instructions and suggested views:
-> - `01-login.png` — Split-screen login with seeded risk distribution & OULAD ROC-AUC benchmark
-> - `02-dashboard.png` — Teacher cockpit with "Needs attention today" severity rail & class health bar
-> - `03-students-list.png` — Student directory with accessible risk badges & server-side pagination
-> - `04-student-profile.png` — Score gauge (50/60 bands), "Why this risk" chips & combined impact timeline
-> - `05-add-student.png` — Multi-section student enrollment form
-> - `06-interventions.png` — Status-filtered intervention directory & impact evaluation modal
-> - `07-early-warning.png` — OULAD temporal ROC-AUC cutoff chart & telemetry
-
-<!-- Uncomment after adding screenshots:
-![Login](docs/screenshots/01-login.png)
-![Dashboard](docs/screenshots/02-dashboard.png)
-![Student profile](docs/screenshots/04-student-profile.png)
-![Early warning](docs/screenshots/07-early-warning.png)
--->
+> Never commit `.env` or real credentials to Git. Set `VITE_SHOW_DEMO_LOGINS=false` and change demo passwords before any public deployment.
 
 ---
 
-## Production deployment checklist
+## How to test
 
-> [!CAUTION]
-> Do NOT deploy with any of the default values listed below.
+### Automated backend tests
+`npm test` in `backend/` runs [backend/scripts/run-tests.js](backend/scripts/run-tests.js), which forces `NODE_ENV=test`, connects strictly to `performiq_test` (`MONGO_URI_TEST`), verifies database isolation via `GET /api/health`, and executes the Phase 1 and Phase 2/3 integration suites:
+```bash
+cd backend
+npm test
+```
 
-| Setting | Required action |
-|---------|----------------|
-| `JWT_SECRET` | Replace with ≥ 64 random bytes |
-| `DEMO_ADMIN_PASSWORD` | Change to a strong unique password or remove the demo account |
-| `DEMO_TEACHER_PASSWORD` | Change to strong unique passwords or remove the demo accounts |
-| `NODE_ENV` | Set to `production` |
-| `CORS_ORIGIN` | Set to your exact frontend domain (not `*`) |
-| `AUTH_RATE_LIMIT` | Keep at 10 (or lower) — do NOT raise in production |
-| `VITE_SHOW_DEMO_LOGINS` | Set to `false` |
-| ML service host | Bind to `127.0.0.1` only; do NOT expose port 8000 publicly |
-| Morgan logging | Automatically switches to `combined` format when `NODE_ENV=production` |
-| Error messages | 500 errors return a generic message in production (stack traces are suppressed) |
+### Frontend production build check
+```bash
+cd frontend
+npm run build
+```
 
-The backend startup check (`server.js`) will `process.exit(1)` if `NODE_ENV=production` is set alongside a default JWT secret or demo password.
-
----
-
-## Credits
-
-- **Exam performance dataset** — *Student Exam Performance Prediction* dataset, Kaggle.  
-  Used for Module 1 model training. Synthetic/educational dataset.
-
-- **OULAD** — Kuzilek J., Hlosta M., Zdrahal Z. (2017). *Open University Learning Analytics dataset*. Scientific Data 4, 170171. [https://doi.org/10.1038/sdata.2017.171](https://doi.org/10.1038/sdata.2017.171)  
-  Licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).  
-  Used for Module 3 (OULAD early-warning).
+### Postman & CSV testing
+- Import [docs/PerformIQ.postman_collection.json](docs/PerformIQ.postman_collection.json) into Postman. Running **Auth → Login** automatically saves `{{token}}` for subsequent requests.
+- Use [docs/sample_students.csv](docs/sample_students.csv) to test `POST /api/students/import` (or the **Import CSV** button on `/students`).
+- Full endpoint documentation is in [docs/API.md](docs/API.md).
 
 ---
 
-## Licence
+## ML results & data transparency
 
-[MIT](LICENSE) © 2026 Chakshita
+- **Module 1 (Exam Score Prediction):** `HistGradientBoostingRegressor` evaluated on an 80/20 split of `data/final_student_exam_performance.csv` achieved **R² = 0.66** and **MAE = 7.3**. Demographic columns (`gender`, `family_income`, `urban_rural`, etc.) are never used in recommendation rules.
+- **Module 3 (OULAD Early Warning):** Cutoff-day ROC-AUC benchmarks — **0.81** at Day 40, **0.84** at Day 60, and **0.94** at Day 180.
+- **Real vs. Simulated Data:** Seeded student feature rows and Module 3 OULAD records come from the datasets in `data/`; generated assessment histories and intervention outcomes created by `seed.js` are flagged `isSimulated: true` for demonstration only.

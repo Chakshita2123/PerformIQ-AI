@@ -1,20 +1,25 @@
 {
   "info": {
     "name": "PerformIQ API",
-    "_postman_id": "performiq-collection-v1",
-    "description": "Complete API collection for PerformIQ-AI. After running the Login request, the JWT token is automatically saved to the {{token}} environment variable and used by all subsequent requests.",
+    "_postman_id": "performiq-collection-v2",
+    "description": "Accurate API collection for PerformIQ-AI. Set demo_password in collection variables (from your backend/.env), run Auth -> Login, and the JWT token is saved automatically to {{token}}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "base_url", "value": "http://localhost:5000/api", "type": "string" },
-    { "key": "token",    "value": "",                          "type": "string" }
+    { "key": "ml_url", "value": "http://localhost:8000", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "student_id", "value": "", "type": "string" },
+    { "key": "intervention_id", "value": "", "type": "string" },
+    { "key": "demo_email", "value": "admin@performiq.ai", "type": "string" },
+    { "key": "demo_password", "value": "", "type": "string" }
   ],
   "item": [
     {
       "name": "Auth",
       "item": [
         {
-          "name": "Login (saves token)",
+          "name": "Register teacher (saves token)",
           "event": [
             {
               "listen": "test",
@@ -23,7 +28,6 @@
                   "var json = pm.response.json();",
                   "if (json.success && json.data && json.data.token) {",
                   "  pm.collectionVariables.set('token', json.data.token);",
-                  "  console.log('Token saved:', json.data.token.substring(0, 20) + '...');",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -35,9 +39,43 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@performiq.ai\",\n  \"password\": \"AdminDemo123!\"\n}"
+              "raw": "{\n  \"name\": \"New Teacher\",\n  \"email\": \"newteacher@performiq.ai\",\n  \"password\": \"ChangeMe123!\"\n}"
             },
-            "url": { "raw": "{{base_url}}/auth/login", "host": ["{{base_url}}"], "path": ["auth", "login"] }
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Login (saves token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.success && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demo_email}}\",\n  \"password\": \"{{demo_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            }
           }
         },
         {
@@ -45,7 +83,11 @@
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/auth/me", "host": ["{{base_url}}"], "path": ["auth", "me"] }
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "me"]
+            }
           }
         }
       ]
@@ -58,7 +100,35 @@
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/dashboard/summary", "host": ["{{base_url}}"], "path": ["dashboard", "summary"] }
+            "url": {
+              "raw": "{{base_url}}/dashboard/summary",
+              "host": ["{{base_url}}"],
+              "path": ["dashboard", "summary"]
+            }
+          }
+        },
+        {
+          "name": "Attention (top 5 lowest scores)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/dashboard/attention",
+              "host": ["{{base_url}}"],
+              "path": ["dashboard", "attention"]
+            }
+          }
+        },
+        {
+          "name": "Follow-ups",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/dashboard/followups",
+              "host": ["{{base_url}}"],
+              "path": ["dashboard", "followups"]
+            }
           }
         }
       ]
@@ -72,12 +142,12 @@
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
             "url": {
-              "raw": "{{base_url}}/students?page=1&limit=20",
+              "raw": "{{base_url}}/students?page=1&limit=10",
               "host": ["{{base_url}}"],
               "path": ["students"],
               "query": [
-                { "key": "page",  "value": "1" },
-                { "key": "limit", "value": "20" }
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
               ]
             }
           }
@@ -88,13 +158,83 @@
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
             "url": {
-              "raw": "{{base_url}}/students?riskLevel=High&page=1&limit=20",
+              "raw": "{{base_url}}/students?riskLevel=High&page=1&limit=10",
               "host": ["{{base_url}}"],
               "path": ["students"],
               "query": [
                 { "key": "riskLevel", "value": "High" },
-                { "key": "page",      "value": "1" },
-                { "key": "limit",     "value": "20" }
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create student (saves student_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.success && json.data && json.data.student && json.data.student._id) {",
+                  "  pm.collectionVariables.set('student_id', json.data.student._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"PM_STU_001\",\n  \"name\": \"Jane Doe\",\n  \"age\": 20,\n  \"gender\": \"Female\",\n  \"education_level\": \"Undergraduate\",\n  \"school_type\": \"Public\",\n  \"previous_exam_score\": 65,\n  \"previous_gpa\": 3.0,\n  \"attendance_percentage\": 80,\n  \"assignment_completion_rate\": 85,\n  \"class_participation\": \"Medium\",\n  \"study_hours_per_day\": 3,\n  \"study_consistency\": \"Medium\",\n  \"revision_frequency\": \"Weekly\",\n  \"practice_tests_completed\": 5,\n  \"sleep_hours\": 7,\n  \"stress_level\": 5,\n  \"device_availability\": \"Dedicated\",\n  \"time_management_score\": 72,\n  \"exam_anxiety_level\": 4.5\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": ["{{base_url}}"],
+              "path": ["students"]
+            }
+          }
+        },
+        {
+          "name": "Import students from CSV",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "docs/sample_students.csv"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/students/import",
+              "host": ["{{base_url}}"],
+              "path": ["students", "import"]
+            }
+          }
+        },
+        {
+          "name": "Export students as CSV",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/students/export?riskLevel=High",
+              "host": ["{{base_url}}"],
+              "path": ["students", "export"],
+              "query": [
+                { "key": "riskLevel", "value": "High" }
               ]
             }
           }
@@ -104,22 +244,42 @@
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/students/:id", "host": ["{{base_url}}"], "path": ["students", ":id"] }
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["students", "{{student_id}}"]
+            }
           }
         },
         {
-          "name": "Create student",
+          "name": "Update student",
           "request": {
-            "method": "POST",
+            "method": "PUT",
             "header": [
               { "key": "Authorization", "value": "Bearer {{token}}" },
-              { "key": "Content-Type",  "value": "application/json" }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"age\": 20,\n  \"gender\": \"Female\",\n  \"previous_exam_score\": 65,\n  \"attendance_percentage\": 80,\n  \"study_hours_per_day\": 3\n}"
+              "raw": "{\n  \"attendance_percentage\": 88,\n  \"study_hours_per_day\": 3.5\n}"
             },
-            "url": { "raw": "{{base_url}}/students", "host": ["{{base_url}}"], "path": ["students"] }
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["students", "{{student_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete student (admin only)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["students", "{{student_id}}"]
+            }
           }
         }
       ]
@@ -131,24 +291,61 @@
           "name": "Run prediction for student",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/students/:id/predict", "host": ["{{base_url}}"], "path": ["students", ":id", "predict"] }
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}/predict",
+              "host": ["{{base_url}}"],
+              "path": ["students", "{{student_id}}", "predict"]
+            }
           }
         },
         {
-          "name": "Get prediction history",
+          "name": "Get student prediction history",
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/students/:id/predictions", "host": ["{{base_url}}"], "path": ["students", ":id", "predictions"] }
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}/predictions",
+              "host": ["{{base_url}}"],
+              "path": ["students", "{{student_id}}", "predictions"]
+            }
           }
         },
         {
-          "name": "Global prediction list (admin)",
+          "name": "List scoped predictions",
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/predictions", "host": ["{{base_url}}"], "path": ["predictions"] }
+            "url": {
+              "raw": "{{base_url}}/predictions?risk=High",
+              "host": ["{{base_url}}"],
+              "path": ["predictions"],
+              "query": [
+                { "key": "risk", "value": "High" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Export predictions as CSV",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/predictions/export?risk=High",
+              "host": ["{{base_url}}"],
+              "path": ["predictions", "export"],
+              "query": [
+                { "key": "risk", "value": "High" }
+              ]
+            }
           }
         }
       ]
@@ -161,7 +358,11 @@
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/students/:id/assessments", "host": ["{{base_url}}"], "path": ["students", ":id", "assessments"] }
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}/assessments",
+              "host": ["{{base_url}}"],
+              "path": ["students", "{{student_id}}", "assessments"]
+            }
           }
         },
         {
@@ -170,13 +371,17 @@
             "method": "POST",
             "header": [
               { "key": "Authorization", "value": "Bearer {{token}}" },
-              { "key": "Content-Type",  "value": "application/json" }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"score\": 72.5,\n  \"date\": \"2026-11-01\",\n  \"notes\": \"Midterm exam\"\n}"
+              "raw": "{\n  \"title\": \"Midterm Exam\",\n  \"type\": \"Midterm\",\n  \"score\": 72.5,\n  \"maxScore\": 100,\n  \"date\": \"2026-11-01\"\n}"
             },
-            "url": { "raw": "{{base_url}}/students/:id/assessments", "host": ["{{base_url}}"], "path": ["students", ":id", "assessments"] }
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}/assessments",
+              "host": ["{{base_url}}"],
+              "path": ["students", "{{student_id}}", "assessments"]
+            }
           }
         }
       ]
@@ -190,44 +395,78 @@
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
             "url": {
-              "raw": "{{base_url}}/interventions?page=1&limit=20",
+              "raw": "{{base_url}}/interventions?page=1&limit=10",
               "host": ["{{base_url}}"],
               "path": ["interventions"],
               "query": [
-                { "key": "page",  "value": "1" },
-                { "key": "limit", "value": "20" }
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
               ]
             }
           }
         },
         {
-          "name": "Create intervention",
+          "name": "Create intervention (saves intervention_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.success && json.data && json.data.intervention && json.data.intervention._id) {",
+                  "  pm.collectionVariables.set('intervention_id', json.data.intervention._id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
               { "key": "Authorization", "value": "Bearer {{token}}" },
-              { "key": "Content-Type",  "value": "application/json" }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"student\": \"<student ObjectId>\",\n  \"type\": \"Academic Support\",\n  \"description\": \"Weekly tutoring sessions\",\n  \"startDate\": \"2026-11-01\",\n  \"status\": \"ongoing\"\n}"
+              "raw": "{\n  \"student\": \"{{student_id}}\",\n  \"type\": \"Mentoring\",\n  \"description\": \"Weekly tutoring and study schedule review\",\n  \"startDate\": \"2026-11-01\",\n  \"status\": \"ongoing\"\n}"
             },
-            "url": { "raw": "{{base_url}}/interventions", "host": ["{{base_url}}"], "path": ["interventions"] }
+            "url": {
+              "raw": "{{base_url}}/interventions",
+              "host": ["{{base_url}}"],
+              "path": ["interventions"]
+            }
           }
         },
         {
-          "name": "Update intervention status",
+          "name": "Get student interventions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}/interventions",
+              "host": ["{{base_url}}"],
+              "path": ["students", "{{student_id}}", "interventions"]
+            }
+          }
+        },
+        {
+          "name": "Update intervention",
           "request": {
             "method": "PATCH",
             "header": [
               { "key": "Authorization", "value": "Bearer {{token}}" },
-              { "key": "Content-Type",  "value": "application/json" }
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{ \"status\": \"completed\" }"
+              "raw": "{\n  \"status\": \"completed\",\n  \"outcome\": \"Attendance improved above 80%\"\n}"
             },
-            "url": { "raw": "{{base_url}}/interventions/:id", "host": ["{{base_url}}"], "path": ["interventions", ":id"] }
+            "url": {
+              "raw": "{{base_url}}/interventions/{{intervention_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["interventions", "{{intervention_id}}"]
+            }
           }
         },
         {
@@ -235,7 +474,11 @@
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/interventions/:id/impact", "host": ["{{base_url}}"], "path": ["interventions", ":id", "impact"] }
+            "url": {
+              "raw": "{{base_url}}/interventions/{{intervention_id}}/impact",
+              "host": ["{{base_url}}"],
+              "path": ["interventions", "{{intervention_id}}", "impact"]
+            }
           }
         }
       ]
@@ -244,19 +487,43 @@
       "name": "OULAD Early Warning",
       "item": [
         {
-          "name": "OULAD analytics",
+          "name": "OULAD at-risk cohort",
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/oulad/analytics", "host": ["{{base_url}}"], "path": ["oulad", "analytics"] }
+            "url": {
+              "raw": "{{base_url}}/oulad/at-risk?page=1&limit=20",
+              "host": ["{{base_url}}"],
+              "path": ["oulad", "at-risk"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
           }
         },
         {
-          "name": "OULAD at-risk students",
+          "name": "OULAD cutoff results",
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": { "raw": "{{base_url}}/oulad/at-risk", "host": ["{{base_url}}"], "path": ["oulad", "at-risk"] }
+            "url": {
+              "raw": "{{base_url}}/oulad/cutoff-results",
+              "host": ["{{base_url}}"],
+              "path": ["oulad", "cutoff-results"]
+            }
+          }
+        },
+        {
+          "name": "OULAD weekly engagement",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/oulad/engagement",
+              "host": ["{{base_url}}"],
+              "path": ["oulad", "engagement"]
+            }
           }
         }
       ]
@@ -268,14 +535,22 @@
           "name": "Backend health",
           "request": {
             "method": "GET",
-            "url": { "raw": "{{base_url}}/health", "host": ["{{base_url}}"], "path": ["health"] }
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            }
           }
         },
         {
           "name": "ML service health",
           "request": {
             "method": "GET",
-            "url": { "raw": "http://localhost:8000/health", "host": ["http://localhost:8000"], "path": ["health"] }
+            "url": {
+              "raw": "{{ml_url}}/health",
+              "host": ["{{ml_url}}"],
+              "path": ["health"]
+            }
           }
         }
       ]

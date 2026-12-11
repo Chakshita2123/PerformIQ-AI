@@ -7,7 +7,7 @@ if (process.env.NODE_ENV === 'production') {
   const DEFAULT_ADMIN_PASS  = 'AdminDemo123!';
   const DEFAULT_TEACHER_PASS = 'TeacherDemo123!';
 
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET === DEFAULT_JWT) {
+  if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim() || process.env.JWT_SECRET === DEFAULT_JWT) {
     console.error(
       'FATAL: JWT_SECRET is not set or uses the default demo value. ' +
       'Set a strong secret before deploying.'
@@ -44,22 +44,39 @@ const errorHandler = require('./src/middleware/errorHandler');
 
 const app = express();
 
+// Trust the first reverse proxy (e.g. Render) so express-rate-limit reads real client IPs
+app.set('trust proxy', 1);
+
 // --- Security middleware ---
 app.use(helmet());
 
-const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
-  : ['http://localhost:5173'];
+// Comma-separated allowed frontend origins from CLIENT_URL (plus localhost in development)
+const rawOrigins = process.env.CLIENT_URL || process.env.CORS_ORIGIN || '';
+const configuredOrigins = rawOrigins
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const isDevLocalhost = (origin) =>
+  process.env.NODE_ENV !== 'production' &&
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
-        callback(null, true);
-      } else {
-        callback(new Error(`CORS blocked for origin: ${origin}`));
+      if (!origin) {
+        return callback(null, true);
       }
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      if (
+        configuredOrigins.includes(normalizedOrigin) ||
+        configuredOrigins.includes('*') ||
+        isDevLocalhost(normalizedOrigin)
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
     },
     credentials: true,
   })

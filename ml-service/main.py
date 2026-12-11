@@ -1,6 +1,7 @@
 """
 PerformIQ AI - ML Prediction Service (FastAPI)
 Serves predictions using the trained scikit-learn pipeline (HistGradientBoostingRegressor).
+Start command (Render): uvicorn main:app --host 0.0.0.0 --port $PORT
 """
 
 import os
@@ -30,7 +31,8 @@ FEATURE_COLUMNS = [
 ]
 
 model = None
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "performiq_model.joblib")
+# Resolve model path relative to this file regardless of working directory
+MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "performiq_model.joblib")
 
 
 def clean_features(features: Dict[str, Any]) -> Dict[str, Any]:
@@ -157,4 +159,5 @@ def predict_batch(items: list[Dict[str, Any]]):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run("main:app", host="0.0.0.0", port=port)

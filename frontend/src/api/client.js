@@ -5,8 +5,20 @@ import axios from 'axios';
  * Injects Authorization header if JWT token is stored in localStorage.
  * Automatically clears session and redirects to /login on 401 Unauthorized responses.
  */
+const rawApiUrl = import.meta.env.VITE_API_URL?.trim();
+// Fall back to localhost only during local Vite development
+const apiBaseUrl = rawApiUrl
+  ? rawApiUrl.replace(/\/+$/, '')
+  : import.meta.env.DEV
+    ? 'http://localhost:5000/api'
+    : '';
+
+if (!apiBaseUrl) {
+  throw new Error('VITE_API_URL environment variable is required in production.');
+}
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: apiBaseUrl,
   headers: {
     'Content-Type': 'application/json',
   },

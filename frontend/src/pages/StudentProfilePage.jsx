@@ -145,7 +145,7 @@ export default function StudentProfilePage() {
       }
     } catch (err) {
       if (err.response?.status === 503) {
-        setPredictError('ML Service is unavailable. Please verify the FastAPI service on port 8000.');
+        setPredictError('ML Service is unavailable. Please verify the prediction service is running.');
       } else {
         setPredictError(err.response?.data?.message || 'Prediction request failed.');
       }
